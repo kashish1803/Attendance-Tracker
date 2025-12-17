@@ -10,9 +10,10 @@ import java.time.LocalDate;
 @Table(
     name = "attendance",
     uniqueConstraints = {
-        @UniqueConstraint(name = "uk_attendance", columnNames = {"user_id", "applied_date"})
+        @UniqueConstraint(name = "uk_attendance", columnNames = {"user_id", "start_date"})
     }
 )
+
 @Getter
 @Setter
 @NoArgsConstructor

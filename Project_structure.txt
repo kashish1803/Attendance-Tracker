@@ -1,0 +1,80 @@
+AttendanceTracker/
+├── src/
+│   ├── main/
+│   │   ├── java/com/attendancetracker/
+│   │   │   ├── AttendanceTrackerApplication.java
+│   │   │
+│   │   │── config/
+│   │   │     ├── SecurityConfig.java
+│   │   │     ├── JwtAuthFilter.java
+│   │   │     ├── JwtUtil.java
+│   │   │     ├── JwtService.java
+│   │   │     ├── OpenApiConfig.java
+│   │   │     └── CorsConfig.java
+│   │   │
+│   │   │── controller/
+│   │   │     ├── AuthController.java
+│   │   │     ├── HolidayController.java
+│   │   │     ├── UserController.java
+│   │   │     ├── AttendanceController.java
+│   │   │     └── ReportController.java
+│   │   │
+│   │   │── dto/
+│   │   │     ├── LoginRequest.java
+│   │   │     ├── LoginResponse.java
+│   │   │     ├── SignupRequest.java
+│   │   │     ├── SignupResponse.java
+│   │   │     ├── UserDTO.java
+│   │   │     ├── HolidayDTO.java
+│   │   │     ├── AttendanceDTO.java
+│   │   │     ├── LeaveRequestDTO.java
+│   │   │     └── ReportDTO.java
+│   │   │
+│   │   │── entity/
+│   │   │     ├── User.java
+│   │   │     ├── Holiday.java
+│   │   │     └── Attendance.java
+│   │   │
+│   │   │── enums/
+│   │   │     ├── Role.java
+│   │   │     ├── HolidayType.java
+│   │   │     ├── AttendanceStatus.java
+│   │   │
+│   │   │── repository/
+│   │   │     ├── UserRepository.java
+│   │   │     ├── HolidayRepository.java
+│   │   │     └── AttendanceRepository.java
+│   │   │
+│   │   │── service/impl/
+│   │   │     ├── AuthServiceImpl.java
+│   │   │     ├── HolidayServiceImpl.java
+│   │   │     ├── UserServiceImpl.java
+│   │   │     ├── AttendanceServiceImpl.java
+│   │   │     └── ReportServiceImpl.java
+│   │   │
+│   │   │── service/
+│   │   │     ├── AuthService.java
+│   │   │     ├── HolidayService.java
+│   │   │     ├── UserService.java
+│   │   │     ├── AttendanceService.java
+│   │   │     └── ReportService.java
+│   │   │
+│   │   │── exception/
+│   │   │     ├── ResourceNotFoundException.java
+│   │   │     ├── BadRequestException.java
+│   │   │     └── GlobalExceptionHandler.java
+│   │   │
+│   │   └── resources/
+│   │         ├── application.properties
+│   │
+│   └── test/java/... (your test files)
+│
+├── pom.xml
+
+
+==========================================
+
+
+
+we have not maintained util package for DateUtil.java class file
+
