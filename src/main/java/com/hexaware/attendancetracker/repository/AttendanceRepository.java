@@ -1,6 +1,7 @@
 package com.hexaware.attendancetracker.repository;
 
 import com.hexaware.attendancetracker.entity.Attendance;
+import com.hexaware.attendancetracker.entity.User;
 import com.hexaware.attendancetracker.entity.enums.AttendanceStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
@@ -23,6 +24,12 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
             LocalDate startDate
     );
     
+    Optional<Attendance> findByUserEmployeeIdAndStartDateAndIsWithdrawnFalse(
+            String employeeId,
+            LocalDate startDate
+    );
+
+    
 	boolean existsByUserIdAndStartDate(Long userId, LocalDate startDate);
 	
 	boolean existsByUserIdAndStartDateAndIsWithdrawnFalseAndIdNot(
@@ -38,15 +45,25 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 	        Long id
 	);
 
+	List<Attendance> findByUserIdAndStatusInAndIsWithdrawnFalse(
+            Long userId,
+            List<AttendanceStatus> statuses
+    );
+	
+	List<Attendance> findByUserInOrderByAppliedDateDesc(List<User> users);
+	
+	List<Attendance> findByUserInAndStatusInAndIsWithdrawnFalseOrderByStartDateDesc(
+	        List<User> users,
+	        List<AttendanceStatus> statuses
+	);
+
 	
     // New methods for ReportService
+	
+	List<Attendance> findByUserIdInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
+	        List<Long> userIds,
+	        LocalDate end,
+	        LocalDate start
+	);
 
-    // Get all attendance of a user in a date range
-    List<Attendance> findByUserIdAndAppliedDateBetween(Long userId, LocalDate startDate, LocalDate endDate);
-
-    // Get attendance for multiple users in a date range (for project reports)
-    List<Attendance> findByUserIdInAndAppliedDateBetween(List<Long> userIds, LocalDate startDate, LocalDate endDate);
-
-    // Get all attendance records in a date range (for admin global report)
-    List<Attendance> findByAppliedDateBetween(LocalDate startDate, LocalDate endDate);
 }

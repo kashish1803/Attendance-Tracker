@@ -1,9 +1,14 @@
 package com.hexaware.attendancetracker.service.impl;
 
+import com.hexaware.attendancetracker.dto.AttendanceDTO;
+import com.hexaware.attendancetracker.dto.EmployeeLeaveHistoryDTO;
+import com.hexaware.attendancetracker.dto.TeamLeaveByDateDTO;
+import com.hexaware.attendancetracker.dto.TeamLeaveEmployeeDTO;
 import com.hexaware.attendancetracker.entity.Attendance;
 //import com.hexaware.attendancetracker.entity.Holiday;
 import com.hexaware.attendancetracker.entity.User;
 import com.hexaware.attendancetracker.entity.enums.AttendanceStatus;
+import com.hexaware.attendancetracker.entity.enums.Role;
 //import com.hexaware.attendancetracker.entity.enums.HolidayType;
 //import com.hexaware.attendancetracker.entity.enums.Role;
 import com.hexaware.attendancetracker.exception.BadRequestException;
@@ -48,11 +53,6 @@ public class AttendanceServiceImpl implements AttendanceService {
     private User findUser(Long id) {
         return userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found: " + id));
-    }
-
-    private Attendance findLeave(Long id) {
-        return attendanceRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Leave not found: " + id));
     }
 
     /*
@@ -184,111 +184,304 @@ public class AttendanceServiceImpl implements AttendanceService {
         throw new BadRequestException("Unsupported attendance status for apply: " + status);
     }
 
-    /**
-     * editLeave: same rules as before but also prevent edits if target dates include mandatory holiday/weekend.
-     * Employee can edit only if (startDate - today) >= 15 (your rule)
-     */
-    @Override
-    @Transactional
-    public Attendance editLeave(Long leaveId, Long userId, Attendance updated) {
-        Attendance leave = findLeave(leaveId);
-
-        if (!leave.getUser().getId().equals(userId)) {
-            throw new BadRequestException("You cannot edit someone else's leave.");
-        }
-
-        LocalDate today = LocalDate.now();
-        long daysGap = ChronoUnit.DAYS.between(today, leave.getStartDate());
-
-        if (daysGap < 15) {
-            throw new BadRequestException("Leave cannot be edited within 15 days of start date.");
-        }
-
-        // updated dates must be future and cannot include weekend/mandatory holiday
-        if (!updated.getStartDate().isAfter(today)) {
-            throw new BadRequestException("Leave start date must be in the future.");
-        }
-        if (updated.getEndDate().isBefore(updated.getStartDate())) {
-            throw new BadRequestException("endDate must be >= startDate");
-        }
-        List<LocalDate> newDays = datesBetween(updated.getStartDate(), updated.getEndDate());
-        for (LocalDate d : newDays) {
-            if (isWeekend(d) || holidayService.isMandatoryHoliday(d)) {
-                throw new BadRequestException("Cannot set leave that includes mandatory holiday/weekend: " + d);
-            }
-            boolean conflict =
-                    attendanceRepository.existsByUserIdAndStartDateAndIsWithdrawnFalseAndIdNot(
-                            userId,
-                            d,
-                            leaveId
-                    );
-
-            if (conflict) {
-                throw new BadRequestException(
-                        "Attendance exists for date: " + d
-                );
-            }
-        }
-        
-        if (updated.getStatus() != null) {
-            leave.setStatus(updated.getStatus());
-        }
-        leave.setStartDate(updated.getStartDate());
-        leave.setEndDate(updated.getEndDate());
-        leave.setReason(updated.getReason());
-        return attendanceRepository.save(leave);
-    }
 
     /* withdrawLeave: same semantics plus optional holiday/have to obey 15-day rule for employee.
        Manager can withdraw future leaves of employees in same project. */
     @Override
     @Transactional
-    public Attendance withdrawLeave(Long leaveId, Long requesterId) {
-        Attendance leave = findLeave(leaveId);
+    public Attendance withdrawLeaveByContext(
+            String employeeEmployeeId,
+            LocalDate startDate,
+            Long requesterId
+    ) {
         User requester = findUser(requesterId);
-        User leaveOwner = leave.getUser();
 
+        Attendance leave = attendanceRepository
+                .findByUserEmployeeIdAndStartDateAndIsWithdrawnFalse(
+                        employeeEmployeeId, startDate
+                )
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Leave not found for employeeId=" + employeeEmployeeId +
+                        " on date=" + startDate
+                ));
+
+        User leaveOwner = leave.getUser();
         LocalDate today = LocalDate.now();
 
-        if (!leave.getStartDate().isAfter(today)) {
-            throw new BadRequestException("Past leaves cannot be withdrawn.");
-        }
-
-        long daysGap = ChronoUnit.DAYS.between(today, leave.getStartDate());
-
         switch (requester.getRole()) {
+
             case EMPLOYEE:
+                // own leave only
                 if (!leaveOwner.getId().equals(requesterId)) {
-                    throw new BadRequestException("You cannot withdraw someone else's leave.");
+                    throw new BadRequestException("You can withdraw only your own leave");
                 }
+
+                long daysGap = ChronoUnit.DAYS.between(today, leave.getStartDate());
                 if (daysGap < 15) {
-                    throw new BadRequestException("Cannot withdraw leave within 15 days of start date.");
+                    throw new BadRequestException(
+                            "Leave can be withdrawn only if start date is at least 15 days away"
+                    );
                 }
                 break;
+
             case MANAGER:
-                if (!leaveOwner.getProjectId().equals(requester.getProjectId())) {
-                    throw new BadRequestException("Manager can only withdraw leaves of employees under same project.");
+                // manager → only his employees
+                if (!leaveOwner.getManagerEmployeeId()
+                        .equals(requester.getEmployeeId())) {
+                    throw new BadRequestException(
+                            "You can withdraw leave only for employees reporting to you"
+                    );
                 }
                 break;
+
             case ADMIN:
-                // full access
+                // admin → same project
+                if (!leaveOwner.getProjectId()
+                        .equals(requester.getProjectId())) {
+                    throw new BadRequestException(
+                            "Admin can withdraw leaves only within same project"
+                    );
+                }
                 break;
         }
 
-        // Withdraw (mark withdrawn and change status to PRESENT)
+        // Withdraw
         leave.setIsWithdrawn(true);
         leave.setStatus(AttendanceStatus.PRESENT);
+
         return attendanceRepository.save(leave);
     }
 
+
+    // own leaves and holidays
     @Override
     public List<Attendance> getUserLeaves(Long userId) {
         findUser(userId);
-        return attendanceRepository.findByUserId(userId);
+
+        return attendanceRepository.findByUserIdAndStatusInAndIsWithdrawnFalse(
+                userId,
+                List.of(
+                        AttendanceStatus.LEAVE,
+                        AttendanceStatus.HALF_DAY,
+                        AttendanceStatus.OPTIONAL_HOLIDAY
+                )
+        );
     }
 
     @Override
-    public List<Attendance> getActiveLeaves(Long userId) {
-        return attendanceRepository.findByUserIdAndStatus(userId, AttendanceStatus.LEAVE);
+    public List<EmployeeLeaveHistoryDTO> getLeavesOfEmployeesUnderManager(Long managerUserId) {
+
+        User manager = findUser(managerUserId);
+
+        if (manager.getRole() != Role.MANAGER && manager.getRole() != Role.ADMIN) {
+            throw new BadRequestException("Only manager or admin can view employee leaves");
+        }
+
+        // 1️⃣ Find employees reporting to this manager
+        List<User> employees =
+                userRepository.findByManagerEmployeeId(manager.getEmployeeId());
+
+        if (employees.isEmpty()) {
+            return Collections.emptyList();
+        }
+
+        // 2️⃣ Fetch leave records
+        List<Attendance> leaves =
+                attendanceRepository.findByUserInOrderByAppliedDateDesc(employees);
+
+        // 3️⃣ Map to DTO
+        return leaves.stream()
+                .map(a -> EmployeeLeaveHistoryDTO.builder()
+                        .employeeId(a.getUser().getEmployeeId())
+                        .employeeName(
+                                a.getUser().getFirstName() + " " + a.getUser().getLastName()
+                        )
+                        .projectId(a.getUser().getProjectId())
+                        .startDate(a.getStartDate())
+                        .endDate(a.getEndDate())
+                        .status(a.getStatus())
+                        .reason(a.getReason())
+                        .build()
+                )
+                .collect(Collectors.toList());
     }
+
+    @Override
+    public List<AttendanceDTO> getMyAttendanceTillDate(Long userId) {
+
+        User user = findUser(userId);
+
+        LocalDate start = user.getJoiningDate();
+        LocalDate end = LocalDate.now();
+
+        // 1. Fetch attendance records (leaves, half-days, optional holidays)
+        List<Attendance> records =
+                attendanceRepository.findByUserId(userId);
+
+        Map<LocalDate, Attendance> attendanceMap = new HashMap<>();
+        for (Attendance a : records) {
+            LocalDate d = a.getStartDate();
+            while (!d.isAfter(a.getEndDate())) {
+                attendanceMap.put(d, a);
+                d = d.plusDays(1);
+            }
+        }
+
+        List<AttendanceDTO> result = new ArrayList<>();
+
+        // 2. Build timeline
+        for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+
+            // Mandatory holiday
+            if (holidayService.isMandatoryHoliday(date)) {
+                result.add(buildDTO(date, AttendanceStatus.MANDATORY_HOLIDAY, null));
+                continue;
+            }
+
+            // Weekend (optional – keep or skip)
+            DayOfWeek d = date.getDayOfWeek();
+            if (d == DayOfWeek.SATURDAY || d == DayOfWeek.SUNDAY) {
+                continue; // or mark as WEEKEND if you add enum later
+            }
+
+            // Leave / Half-day / Optional holiday
+            if (attendanceMap.containsKey(date)) {
+                Attendance a = attendanceMap.get(date);
+                result.add(buildDTO(date, a.getStatus(), a.getReason()));
+            } else {
+                // Default PRESENT
+                result.add(buildDTO(date, AttendanceStatus.PRESENT, null));
+            }
+        }
+
+        return result;
+    }
+
+    private AttendanceDTO buildDTO(
+            LocalDate date,
+            AttendanceStatus status,
+            String reason
+    ) {
+        return AttendanceDTO.builder()
+                .startDate(date)
+                .endDate(date)
+                .status(status)
+                .reason(reason)
+                .build();
+    }
+
+    @Override
+    @Transactional
+    public Attendance editEmployeeAttendance(
+            Long managerUserId,
+            String employeeId,
+            LocalDate date,
+            AttendanceStatus status,
+            String reason
+    ) {
+        User manager = findUser(managerUserId);
+
+        if (manager.getRole() != Role.MANAGER) {
+            throw new BadRequestException("Only manager can edit attendance");
+        }
+
+        // No future dates
+        if (date.isAfter(LocalDate.now())) {
+            throw new BadRequestException("Cannot mark attendance for future dates");
+        }
+
+        User employee = userRepository.findByEmployeeId(employeeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Employee not found"));
+
+        // Ensure reporting hierarchy
+        if (!employee.getManagerEmployeeId().equals(manager.getEmployeeId())) {
+            throw new BadRequestException("Employee does not report to you");
+        }
+
+        Attendance attendance = attendanceRepository
+                .findByUserEmployeeIdAndStartDateAndIsWithdrawnFalse(employeeId, date)
+                .orElseGet(() -> Attendance.builder()
+                        .user(employee)
+                        .appliedDate(LocalDate.now())
+                        .startDate(date)
+                        .endDate(date)
+                        .build()
+                );
+
+        attendance.setStatus(status);
+        attendance.setReason(reason);
+        attendance.setIsWithdrawn(false);
+
+        return attendanceRepository.save(attendance);
+    }
+    
+    
+    @Override
+    public List<TeamLeaveByDateDTO> getMyTeamDailyLeaves(Long managerUserId) {
+
+        User manager = findUser(managerUserId);
+
+        if (manager.getRole() != Role.MANAGER) {
+            throw new BadRequestException("Only manager can view team leaves");
+        }
+
+        // 1. Get team members
+        List<User> teamMembers =
+                userRepository.findByManagerEmployeeId(manager.getEmployeeId());
+
+        if (teamMembers.isEmpty()) {
+            return List.of();
+        }
+
+        // 2. Fetch leave records
+        List<Attendance> leaves =
+                attendanceRepository.findByUserInOrderByAppliedDateDesc(teamMembers)
+                        .stream()
+                        .filter(a -> !a.getIsWithdrawn())
+                        .filter(a -> List.of(
+                                AttendanceStatus.LEAVE,
+                                AttendanceStatus.HALF_DAY,
+                                AttendanceStatus.OPTIONAL_HOLIDAY
+                        ).contains(a.getStatus()))
+                        .toList();
+
+        // 3. Expand date ranges
+        Map<LocalDate, List<TeamLeaveEmployeeDTO>> map = new HashMap<>();
+
+        for (Attendance a : leaves) {
+            LocalDate date = a.getStartDate();
+
+            while (!date.isAfter(a.getEndDate())) {
+
+                map.computeIfAbsent(date, d -> new ArrayList<>())
+                   .add(
+                       TeamLeaveEmployeeDTO.builder()
+                           .employeeId(a.getUser().getEmployeeId())
+                           .employeeName(
+                               a.getUser().getFirstName() + " " + a.getUser().getLastName()
+                           )
+                           .projectId(a.getUser().getProjectId())
+                           .status(a.getStatus())
+                           .reason(a.getReason())
+                           .build()
+                   );
+
+                date = date.plusDays(1);
+            }
+        }
+
+        // 4. Convert to response (sorted DESC)
+        return map.entrySet()
+                .stream()
+                .sorted(Map.Entry.<LocalDate, List<TeamLeaveEmployeeDTO>>comparingByKey().reversed())
+                .map(e -> TeamLeaveByDateDTO.builder()
+                        .date(e.getKey())
+                        .employees(e.getValue())
+                        .build())
+                .toList();
+    }
+
+
+
 }
+

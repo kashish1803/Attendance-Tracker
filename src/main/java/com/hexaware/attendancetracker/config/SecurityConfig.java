@@ -47,8 +47,7 @@ public class SecurityConfig {
 
                         // AUTH
                         .requestMatchers(
-                                "/api/auth/login",
-                                "/api/auth/register"
+                                "/api/auth/login"
                         ).permitAll()
 
                         // ROLE BASED

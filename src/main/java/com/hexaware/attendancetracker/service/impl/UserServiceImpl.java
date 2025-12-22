@@ -1,11 +1,15 @@
 package com.hexaware.attendancetracker.service.impl;
 
 import com.hexaware.attendancetracker.entity.User;
+import com.hexaware.attendancetracker.entity.enums.Role;
+import com.hexaware.attendancetracker.exception.BadRequestException;
 import com.hexaware.attendancetracker.exception.ResourceNotFoundException;
 import com.hexaware.attendancetracker.repository.UserRepository;
 import com.hexaware.attendancetracker.service.UserService;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -19,12 +23,58 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public User createUser(User user) {
+
+        if (user.getEmployeeId() == null || user.getEmployeeId().isBlank()) {
+            throw new BadRequestException("Employee ID is required");
+        }
+
+        if (userRepository.existsByEmployeeId(user.getEmployeeId())) {
+            throw new BadRequestException("Employee ID already exists");
+        }
+
+        if (userRepository.findByProjectEmailId(user.getProjectEmailId()).isPresent()) {
+            throw new BadRequestException("Project email already exists");
+        }
+
+        if (user.getJoiningDate() == null) {
+            throw new BadRequestException("Joining date is required");
+        }
+
+        if (user.getJoiningDate().isAfter(LocalDate.now())) {
+            throw new BadRequestException("Joining date cannot be in the future");
+        }
+
+	     // Manager validation
+	     // ADMIN users can have NULL managerEmployeeId
+	     if (user.getRole() != Role.ADMIN) {
+	
+	         if (user.getManagerEmployeeId() == null || user.getManagerEmployeeId().isBlank()) {
+	             throw new BadRequestException("Manager employeeId is required for non-admin users");
+	         }
+	
+	         if (user.getManagerEmployeeId().equals(user.getEmployeeId())) {
+	             throw new BadRequestException("User cannot be their own manager");
+	         }
+	
+	         User manager = userRepository
+	                 .findByEmployeeId(user.getManagerEmployeeId())
+	                 .orElseThrow(() ->
+	                         new BadRequestException("Manager employeeId does not exist")
+	                 );
+	
+	         if (manager.getRole() != Role.MANAGER && manager.getRole() != Role.ADMIN) {
+	             throw new BadRequestException("Assigned manager must be MANAGER or ADMIN");
+	         }
+	     }
+
+
         return userRepository.save(user);
     }
 
+
     @Override
-    public Optional<User> getUserById(Long userId) {
-        return userRepository.findById(userId);
+    public Optional<User> getUserByEmployeeId(String employeeId) {
+        return userRepository.findByEmployeeId(employeeId);
     }
 
     @Override
@@ -33,37 +83,90 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
-    public User updateUser(Long userId, User updatedUser) {
-        return userRepository.findById(userId)
-                .map(existing -> {
+    public User updateUserByEmployeeId(String employeeId, User updatedUser) {
 
-                    existing.setProjectId(updatedUser.getProjectId());
-                    existing.setProjectEmailId(updatedUser.getProjectEmailId());
-                    existing.setFirstName(updatedUser.getFirstName());
-                    existing.setLastName(updatedUser.getLastName());
-                    existing.setIsActive(updatedUser.getIsActive());
+        User existing = userRepository.findByEmployeeId(employeeId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found with employeeId: " + employeeId)
+                );
 
-                    // ALLOW ROLE UPDATE IF PROVIDED
-                    if (updatedUser.getRole() != null) {
-                        existing.setRole(updatedUser.getRole());
-                    }
+        // Role update (important to do first)
+        if (updatedUser.getRole() != null) {
+            existing.setRole(updatedUser.getRole());
+        }
 
-                    return userRepository.save(existing);
-                })
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        "User not found with id: " + userId
-                ));
+        // Manager validation
+        if (existing.getRole() == Role.ADMIN) {
+            // ADMIN should not have a manager
+            existing.setManagerEmployeeId(null);
+        } else {
+            if (updatedUser.getManagerEmployeeId() == null || updatedUser.getManagerEmployeeId().isBlank()) {
+                throw new BadRequestException("Manager employeeId is required for non-admin users");
+            }
+
+            if (updatedUser.getManagerEmployeeId().equals(existing.getEmployeeId())) {
+                throw new BadRequestException("User cannot be their own manager");
+            }
+
+            User manager = userRepository
+                    .findByEmployeeId(updatedUser.getManagerEmployeeId())
+                    .orElseThrow(() ->
+                            new BadRequestException("Manager employeeId does not exist")
+                    );
+
+            if (manager.getRole() != Role.MANAGER && manager.getRole() != Role.ADMIN) {
+                throw new BadRequestException("Assigned manager must be MANAGER or ADMIN");
+            }
+
+            existing.setManagerEmployeeId(updatedUser.getManagerEmployeeId());
+        }
+
+
+        existing.setFirstName(updatedUser.getFirstName());
+        existing.setLastName(updatedUser.getLastName());
+        existing.setProjectId(updatedUser.getProjectId());
+        existing.setProjectEmailId(updatedUser.getProjectEmailId());
+
+        if (updatedUser.getRole() != null) {
+            existing.setRole(updatedUser.getRole());
+        }
+
+        return userRepository.save(existing);
     }
 
 
     @Override
-    public String deleteUser(Long userId) {
-        if (!userRepository.existsById(userId)) {
-            throw new ResourceNotFoundException("User not found with id: " + userId);
-        }
-        userRepository.deleteById(userId);
+    public String deleteUserByEmployeeId(String employeeId) {
+
+        User user = userRepository.findByEmployeeId(employeeId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found with employeeId: " + employeeId)
+                );
+
+        userRepository.delete(user);
         return "User deleted successfully";
     }
+
+    @Override
+    public List<User> getAllUsers(String role, String projectId) {
+
+        List<User> users = userRepository.findAll();
+
+        if (role != null && !role.isBlank()) {
+            users = users.stream()
+                    .filter(u -> u.getRole().name().equalsIgnoreCase(role))
+                    .toList();
+        }
+
+        if (projectId != null && !projectId.isBlank()) {
+            users = users.stream()
+                    .filter(u -> u.getProjectId().equalsIgnoreCase(projectId))
+                    .toList();
+        }
+
+        return users;
+    }
+
 
     
 }

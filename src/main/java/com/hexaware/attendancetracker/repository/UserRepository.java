@@ -18,4 +18,6 @@ public interface UserRepository extends JpaRepository<User, Long> {
     
     List<User> findByProjectId(String projectId);
 
+    List<User> findByManagerEmployeeId(String managerEmployeeId);
+
 }

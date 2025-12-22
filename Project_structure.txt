@@ -17,6 +17,7 @@ AttendanceTracker/
 │   │   │     ├── HolidayController.java
 │   │   │     ├── UserController.java
 │   │   │     ├── AttendanceController.java
+│   │   │     ├── ProjectController.java
 │   │   │     └── ReportController.java
 │   │   │
 │   │   │── dto/
@@ -27,6 +28,10 @@ AttendanceTracker/
 │   │   │     ├── UserDTO.java
 │   │   │     ├── HolidayDTO.java
 │   │   │     ├── AttendanceDTO.java
+│   │   │     ├── AttendanceEditRequestDTO.java
+│   │   │     ├── EmployeeLeaveHistoryDTO.java
+│   │   │     ├── TeamLeaveByDateDTO.java
+│   │   │     ├── TeamLeaveEmployeeDTO.java
 │   │   │     ├── LeaveRequestDTO.java
 │   │   │     └── ReportDTO.java
 │   │   │
@@ -37,17 +42,20 @@ AttendanceTracker/
 │   │   │
 │   │   │── enums/
 │   │   │     ├── Role.java
+│   │   │     ├── Project.java
 │   │   │     ├── HolidayType.java
 │   │   │     ├── AttendanceStatus.java
 │   │   │
 │   │   │── repository/
 │   │   │     ├── UserRepository.java
+│   │   │     ├── ProjectRepository.java
 │   │   │     ├── HolidayRepository.java
 │   │   │     └── AttendanceRepository.java
 │   │   │
 │   │   │── service/impl/
 │   │   │     ├── AuthServiceImpl.java
 │   │   │     ├── HolidayServiceImpl.java
+│   │   │     ├── ProjectServiceImpl.java
 │   │   │     ├── UserServiceImpl.java
 │   │   │     ├── AttendanceServiceImpl.java
 │   │   │     └── ReportServiceImpl.java
@@ -55,6 +63,7 @@ AttendanceTracker/
 │   │   │── service/
 │   │   │     ├── AuthService.java
 │   │   │     ├── HolidayService.java
+│   │   │     ├── ProjectService.java
 │   │   │     ├── UserService.java
 │   │   │     ├── AttendanceService.java
 │   │   │     └── ReportService.java
@@ -77,4 +86,11 @@ AttendanceTracker/
 
 
 we have not maintained util package for DateUtil.java class file
+
+
+=============================================
+
+
+
+
 

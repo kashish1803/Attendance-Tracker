@@ -1,6 +1,9 @@
 package com.hexaware.attendancetracker.controller;
 
 import com.hexaware.attendancetracker.dto.AttendanceDTO;
+import com.hexaware.attendancetracker.dto.AttendanceEditRequestDTO;
+import com.hexaware.attendancetracker.dto.EmployeeLeaveHistoryDTO;
+import com.hexaware.attendancetracker.dto.TeamLeaveByDateDTO;
 import com.hexaware.attendancetracker.entity.Attendance;
 import com.hexaware.attendancetracker.entity.User;
 import com.hexaware.attendancetracker.service.AttendanceService;
@@ -10,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -20,7 +24,7 @@ public class AttendanceController {
 
     private final AttendanceService attendanceService;
 
-    /* APPLY LEAVE (EMPLOYEE / MANAGER / ADMIN)
+    /* APPLY LEAVE (EMPLOYEE / MANAGER)
        User applies for leave for THEMSELVES only. */
     @PostMapping("/apply")
     @PreAuthorize("hasAnyRole('EMPLOYEE','MANAGER')")
@@ -38,71 +42,103 @@ public class AttendanceController {
         return ResponseEntity.ok(toDTO(saved));
     }
 
-    /* EDIT LEAVE (EMPLOYEE can edit only their own leave)
-      Manager/Admin do NOT edit leaves → they only withdraw.*/
-    @PutMapping("/edit/{leaveId}")
-    @PreAuthorize("hasRole('EMPLOYEE','MANAGER')")
-    public ResponseEntity<AttendanceDTO> editLeave(
-            @PathVariable Long leaveId,
-            @RequestBody AttendanceDTO dto,
-            Authentication auth
-    ) {
-    	User loggedUser = (User) auth.getPrincipal();
-    	Long loggedUserId = loggedUser.getId();
-
-        Attendance updated = attendanceService.editLeave(
-                leaveId,
-                loggedUserId,
-                toEntity(dto)
-        );
-
-        return ResponseEntity.ok(toDTO(updated));
-    }
-
     /*  WITHDRAW LEAVE
       - Employee can withdraw OWN leave (>=15 days rule)
       - Manager can withdraw employees under same project
       - Admin can withdraw any leave */
     
-    @PutMapping("/withdraw/{leaveId}")
+    @PutMapping("/withdraw")
     @PreAuthorize("hasAnyRole('EMPLOYEE','MANAGER','ADMIN')")
-    public ResponseEntity<AttendanceDTO> withdrawLeave(
-            @PathVariable Long leaveId,
+    public ResponseEntity<Void> withdrawLeave(
+            @RequestParam String employeeId,
+            @RequestParam LocalDate startDate,
             Authentication auth
     ) {
-    	User requester = (User) auth.getPrincipal();
-    	Long requesterId = requester.getId();
+        User requester = (User) auth.getPrincipal();
 
-        Attendance updated = attendanceService.withdrawLeave(leaveId, requesterId);
+        attendanceService.withdrawLeaveByContext(
+                employeeId,
+                startDate,
+                requester.getId()
+        );
+
+        return ResponseEntity.ok().build();
+    }
+
+
+
+    @GetMapping("/my")
+    @PreAuthorize("hasAnyRole('EMPLOYEE','MANAGER')")
+    public ResponseEntity<List<AttendanceDTO>> getMyLeaves(Authentication auth) {
+        User loggedUser = (User) auth.getPrincipal();
+        Long loggedUserId = loggedUser.getId();
+
+        List<AttendanceDTO> list = attendanceService.getUserLeaves(loggedUserId)
+                .stream()
+                .map(this::toDTO)
+                .collect(Collectors.toList());
+
+        return ResponseEntity.ok(list);
+    }
+
+    @GetMapping("/manager/employees/leaves")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<List<EmployeeLeaveHistoryDTO>> getEmployeesLeaveHistory(
+            Authentication auth
+    ) {
+        User manager = (User) auth.getPrincipal();
+        Long managerId = manager.getId();
+
+        return ResponseEntity.ok(
+                attendanceService.getLeavesOfEmployeesUnderManager(managerId)
+        );
+    }
+
+    @GetMapping("/my/timeline")
+    @PreAuthorize("hasAnyRole('EMPLOYEE','MANAGER')")
+    public ResponseEntity<List<AttendanceDTO>> getMyAttendanceTimeline(
+            Authentication auth
+    ) {
+        User loggedUser = (User) auth.getPrincipal();
+
+        return ResponseEntity.ok(
+                attendanceService.getMyAttendanceTillDate(loggedUser.getId())
+        );
+    }
+
+
+    @PutMapping("/manager/edit")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<AttendanceDTO> editEmployeeAttendance(
+            @RequestBody AttendanceEditRequestDTO dto,
+            Authentication auth
+    ) {
+        User manager = (User) auth.getPrincipal();
+
+        Attendance updated = attendanceService.editEmployeeAttendance(
+                manager.getId(),
+                dto.getEmployeeId(),
+                dto.getDate(),
+                dto.getStatus(),
+                dto.getReason()
+        );
 
         return ResponseEntity.ok(toDTO(updated));
     }
 
-    // GET ALL LEAVES OF LOGGED USER
-    @GetMapping("/my")
-    @PreAuthorize("hasAnyRole('EMPLOYEE','MANAGER')")
-    public ResponseEntity<List<AttendanceDTO>> getMyLeaves(Authentication auth) {
-    	User loggedUser = (User) auth.getPrincipal();
-    	Long loggedUserId = loggedUser.getId();
-
-        List<AttendanceDTO> list = attendanceService.getUserLeaves(loggedUserId)
-                .stream().map(this::toDTO).collect(Collectors.toList());
-
-        return ResponseEntity.ok(list);
+    
+    @GetMapping("/manager/my-team")
+    @PreAuthorize("hasRole('MANAGER')")
+    public ResponseEntity<List<TeamLeaveByDateDTO>> getMyTeamDailyLeaves(
+            Authentication auth
+    ) {
+        User manager = (User) auth.getPrincipal();
+        return ResponseEntity.ok(
+                attendanceService.getMyTeamDailyLeaves(manager.getId())
+        );
     }
 
-    // GET ACTIVE LEAVES OF LOGGED USER
-    @GetMapping("/my-active")
-    @PreAuthorize("hasAnyRole('EMPLOYEE','MANAGER')")
-    public ResponseEntity<List<AttendanceDTO>> getMyActiveLeaves(Authentication auth) {
-    	User loggedUser = (User) auth.getPrincipal();
-    	Long loggedUserId = loggedUser.getId();
 
-        List<AttendanceDTO> list = attendanceService.getActiveLeaves(loggedUserId)
-                .stream().map(this::toDTO).collect(Collectors.toList());
-
-        return ResponseEntity.ok(list);
-    }
 
 
     // DTO <-> ENTITY MAPPERS
@@ -125,7 +161,7 @@ public class AttendanceController {
         a.setStartDate(dto.getStartDate());
         a.setEndDate(dto.getEndDate());
         a.setReason(dto.getReason());
-        a.setStatus(dto.getStatus()); // ✅ REQUIRED
+        a.setStatus(dto.getStatus()); // REQUIRED
         return a;
     }
 }

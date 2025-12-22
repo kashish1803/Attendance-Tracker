@@ -1,5 +1,7 @@
 package com.hexaware.attendancetracker.entity;
 
+import java.time.LocalDate;
+
 import com.hexaware.attendancetracker.entity.enums.Role;
 import jakarta.persistence.*;
 import lombok.*;
@@ -36,8 +38,16 @@ public class User {
     @Column(name = "last_name")
     private String lastName;
 
-    @Builder.Default
-    @Column(name = "is_active")
-    private Boolean isActive = true;
+    
+    /**
+     * Manager's employeeId
+     * NULL → employee has no manager
+     */
+    @Column(name = "manager_employee_id")
+    private String managerEmployeeId;
+
+    @Column(name = "joining_date", nullable = false)
+    private LocalDate joiningDate;
+    
 
 }
