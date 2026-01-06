@@ -1,6 +1,6 @@
 package com.hexaware.attendancetracker.entity;
 
-import com.hexaware.attendancetracker.entity.enums.HolidayType;
+// import com.hexaware.attendancetracker.entity.enums.HolidayType;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -26,9 +26,11 @@ public class Holiday {
     @Column(nullable = false)
     private String name;
 
+    /*
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private HolidayType type;
+    */
 
     /**
      * Optional - which year this belongs to (helpful for admin listing)

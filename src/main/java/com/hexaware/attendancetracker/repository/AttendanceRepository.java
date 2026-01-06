@@ -13,57 +13,43 @@ import java.util.Optional;
 @Repository
 public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
-	Optional<Attendance> findByUserIdAndStartDate(Long userId, LocalDate startDate);
-
-    List<Attendance> findByUserId(Long userId);
-
-    List<Attendance> findByUserIdAndStatus(Long userId, AttendanceStatus status);
-
-    boolean existsByUserIdAndStartDateAndIsWithdrawnFalse(
+	Optional<Attendance> findByUserIdAndAttendanceDate(
             Long userId,
-            LocalDate startDate
-    );
-    
-    Optional<Attendance> findByUserEmployeeIdAndStartDateAndIsWithdrawnFalse(
-            String employeeId,
-            LocalDate startDate
+            LocalDate attendanceDate
     );
 
-    
-	boolean existsByUserIdAndStartDate(Long userId, LocalDate startDate);
-	
-	boolean existsByUserIdAndStartDateAndIsWithdrawnFalseAndIdNot(
-	        Long userId,
-	        LocalDate startDate,
-	        Long id
-	);
+    boolean existsByUserIdAndAttendanceDate(
+            Long userId,
+            LocalDate attendanceDate
+    );
 
-	
-	boolean existsByUserIdAndStartDateAndIdNot(
-	        Long userId,
-	        LocalDate startDate,
-	        Long id
-	);
-
-	List<Attendance> findByUserIdAndStatusInAndIsWithdrawnFalse(
+    List<Attendance> findByUserIdAndStatusIn(
             Long userId,
             List<AttendanceStatus> statuses
     );
-	
-	List<Attendance> findByUserInOrderByAppliedDateDesc(List<User> users);
-	
-	List<Attendance> findByUserInAndStatusInAndIsWithdrawnFalseOrderByStartDateDesc(
-	        List<User> users,
-	        List<AttendanceStatus> statuses
-	);
+
+    List<Attendance> findByUserId(Long userId);
+
+    List<Attendance> findByUserInOrderByAttendanceDateDesc(List<User> users);
+    
+    List<Attendance> findByUserInAndStatusInAndIsWithdrawnFalseOrderByAttendanceDateDesc(
+            List<User> users,
+            List<AttendanceStatus> statuses
+    );
+
+    void deleteByUserIdAndAttendanceDate(
+            Long userId,
+            LocalDate attendanceDate
+    );
 
 	
     // New methods for ReportService
-	
-	List<Attendance> findByUserIdInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
-	        List<Long> userIds,
-	        LocalDate end,
-	        LocalDate start
-	);
+    // For monthly report
+    List<Attendance> findByUserIdInAndAttendanceDateBetween(
+            List<Long> userIds,
+            LocalDate start,
+            LocalDate end
+    );
+
 
 }

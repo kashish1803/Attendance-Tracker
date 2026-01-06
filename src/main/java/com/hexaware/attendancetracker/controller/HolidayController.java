@@ -1,3 +1,4 @@
+/*
 package com.hexaware.attendancetracker.controller;
 
 import com.hexaware.attendancetracker.dto.HolidayDTO;
@@ -22,14 +23,17 @@ public class HolidayController {
     private final HolidayService holidayService;
 
     // CREATE HOLIDAY  (ADMIN ONLY)
+    /*
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<HolidayDTO> createHoliday(@RequestBody HolidayDTO dto) {
         Holiday saved = holidayService.createHoliday(toEntity(dto));
         return ResponseEntity.ok(toDTO(saved));
     }
+    */
 
     // UPDATE HOLIDAY  (ADMIN ONLY)
+    /*
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<HolidayDTO> updateHoliday(
@@ -39,17 +43,20 @@ public class HolidayController {
         Holiday updated = holidayService.updateHoliday(id, toEntity(dto));
         return ResponseEntity.ok(toDTO(updated));
     }
-
+	*/
 
     // DELETE HOLIDAY (ADMIN ONLY)
+    /*
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<String> deleteHoliday(@PathVariable Long id) {
         holidayService.deleteHoliday(id);
         return ResponseEntity.ok("Holiday deleted successfully");
     }
+	*/
 
-    /* LIST ALL HOLIDAYS (ANY AUTHENTICATED USER) */
+    // LIST ALL HOLIDAYS (ANY AUTHENTICATED USER) 
+    /*
     @GetMapping
     public ResponseEntity<List<HolidayDTO>> listAllHolidays() {
         return ResponseEntity.ok(
@@ -59,10 +66,11 @@ public class HolidayController {
                 .toList()
         );
     }
-
+	*/
 
     // LIST HOLIDAYS BY YEAR & TYPE
     // Example: /api/holidays/2025?type=MANDATORY
+    /*
     @GetMapping("/year/{year}")
     public ResponseEntity<List<Holiday>> getHolidaysByYear(
             @PathVariable Integer year,
@@ -73,9 +81,10 @@ public class HolidayController {
         }
         return ResponseEntity.ok(holidayService.listHolidaysByYearAndType(year, type));
     }
-
+	*/
 
     // CHECK IF DATE IS OPTIONAL HOLIDAY
+    /*
     @GetMapping("/check/optional")
     public ResponseEntity<Boolean> isOptionalHoliday(@RequestParam String date) {
         try {
@@ -86,18 +95,19 @@ public class HolidayController {
             throw new BadRequestException("Invalid date format. Expected yyyy-MM-dd");
         }
     }
-
+	*/
 
     // CHECK IF DATE IS MANDATORY HOLIDAY
+    /*
     @GetMapping("/check/mandatory")
     public ResponseEntity<Boolean> isMandatoryHoliday(@RequestParam String date) {
         LocalDate parsed = LocalDate.parse(date);
         return ResponseEntity.ok(holidayService.isMandatoryHoliday(parsed));
     }
-    
+    */
     
     // DTO <-> ENTITY MAPPERS
-	
+	/*
 	private Holiday toEntity(HolidayDTO dto) {
 		return Holiday.builder()
 		.id(dto.getId())
@@ -117,5 +127,7 @@ public class HolidayController {
 		.year(holiday.getYear())
 		.build();
 	}
-
+	
 }
+
+*/

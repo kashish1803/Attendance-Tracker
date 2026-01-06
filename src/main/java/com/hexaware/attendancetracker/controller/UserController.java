@@ -1,11 +1,13 @@
 package com.hexaware.attendancetracker.controller;
 
+import com.hexaware.attendancetracker.dto.UserProfileDTO;
 import com.hexaware.attendancetracker.entity.User;
 import com.hexaware.attendancetracker.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 
@@ -60,4 +62,20 @@ public class UserController {
                 userService.getAllUsers(role, projectId)
         );
     }
+    
+    // Get your own profile details (any user role)
+    @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<UserProfileDTO> getMyProfile() {
+
+        User loggedInUser = (User) SecurityContextHolder
+                .getContext()
+                .getAuthentication()
+                .getPrincipal();
+
+        return ResponseEntity.ok(
+                userService.getMyProfile(loggedInUser.getEmployeeId())
+        );
+    }
+
 }

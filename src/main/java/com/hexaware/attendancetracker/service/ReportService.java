@@ -5,11 +5,17 @@ import com.hexaware.attendancetracker.entity.User;
 
 public interface ReportService {
 
-	byte[] downloadMonthlyProjectReport(
-	        String projectId,
-	        int month,
-	        int year,
-	        User requester
-	);
+    byte[] downloadMonthlyProjectReportForAdmin(
+            String projectId,
+            int month,
+            int year,
+            User requester
+    );
 
+    byte[] downloadMonthlyProjectReportForManager(
+            int month,
+            int year,
+            User requester
+    );
 }
+

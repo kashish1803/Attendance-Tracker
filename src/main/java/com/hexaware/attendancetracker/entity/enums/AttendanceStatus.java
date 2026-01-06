@@ -4,6 +4,7 @@ public enum AttendanceStatus {
 	PRESENT,
     LEAVE,
     HALF_DAY,
-    OPTIONAL_HOLIDAY,
-    MANDATORY_HOLIDAY
+    HOLIDAY
+    // OPTIONAL_HOLIDAY,
+    // MANDATORY_HOLIDAY
 }

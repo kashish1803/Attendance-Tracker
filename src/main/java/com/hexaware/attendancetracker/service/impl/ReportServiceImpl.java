@@ -24,27 +24,54 @@ public class ReportServiceImpl implements ReportService {
     private final AttendanceRepository attendanceRepository;
     private final UserRepository userRepository;
 
+    // ================= ADMIN =================
     @Override
-    public byte[] downloadMonthlyProjectReport(
+    public byte[] downloadMonthlyProjectReportForAdmin(
             String projectId,
             int month,
             int year,
             User requester
     ) {
 
-        // AUTHORIZATION
-        List<User> users;
-
-        if (requester.getRole() == Role.ADMIN) {
-            users = userRepository.findByProjectId(projectId);
-        } else if (requester.getRole() == Role.MANAGER) {
-            users = userRepository.findByManagerEmployeeId(requester.getEmployeeId())
-                    .stream()
-                    .filter(u -> u.getProjectId().equals(projectId))
-                    .toList();
-        } else {
-            throw new BadRequestException("Not authorized");
+        if (requester.getRole() != Role.ADMIN) {
+            throw new BadRequestException("Only admin can download this report");
         }
+
+        List<User> users = userRepository.findByProjectId(projectId);
+
+        return generateMonthlyCsv(users, projectId, month, year);
+    }
+
+    // ================= MANAGER =================
+    @Override
+    public byte[] downloadMonthlyProjectReportForManager(
+            int month,
+            int year,
+            User requester
+    ) {
+
+        if (requester.getRole() != Role.MANAGER) {
+            throw new BadRequestException("Only manager can download this report");
+        }
+
+        String projectId = requester.getProjectId();
+
+        List<User> users =
+                userRepository.findByManagerEmployeeId(requester.getEmployeeId())
+                        .stream()
+                        .filter(u -> projectId.equals(u.getProjectId()))
+                        .toList();
+
+        return generateMonthlyCsv(users, projectId, month, year);
+    }
+
+    // ================= SHARED CSV BUILDER =================
+    private byte[] generateMonthlyCsv(
+            List<User> users,
+            String projectId,
+            int month,
+            int year
+    ) {
 
         if (users.isEmpty()) {
             throw new BadRequestException("No users found for report");
@@ -58,35 +85,28 @@ public class ReportServiceImpl implements ReportService {
 
         List<Attendance> records =
                 attendanceRepository
-                        .findByUserIdInAndStartDateLessThanEqualAndEndDateGreaterThanEqual(
-                                userIds, end, start
+                        .findByUserIdInAndAttendanceDateBetween(
+                                userIds, start, end
                         );
 
-        // 🔄 Expand date-wise map
+        // Date -> (UserId -> Status)
         Map<LocalDate, Map<Long, AttendanceStatus>> calendar = new TreeMap<>();
 
         for (Attendance a : records) {
-            for (LocalDate d = a.getStartDate();
-                 !d.isAfter(a.getEndDate());
-                 d = d.plusDays(1)) {
-
-                calendar
-                    .computeIfAbsent(d, k -> new HashMap<>())
-                    .put(a.getUser().getId(), a.getStatus());
-            }
+            calendar
+                .computeIfAbsent(a.getAttendanceDate(), d -> new HashMap<>())
+                .put(a.getUser().getId(), a.getStatus());
         }
 
-        // 🧾 CSV BUILD
+        // CSV
         StringBuilder csv = new StringBuilder();
 
-        // Header
         csv.append("Date");
         for (User u : users) {
             csv.append(",").append(u.getFirstName()).append(" ").append(u.getLastName());
         }
         csv.append("\n");
 
-        // Rows
         for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
 
             csv.append(date);
@@ -95,11 +115,7 @@ public class ReportServiceImpl implements ReportService {
                 AttendanceStatus status =
                         calendar.getOrDefault(date, Map.of()).get(u.getId());
 
-                if (status == AttendanceStatus.LEAVE ||
-                    status == AttendanceStatus.HALF_DAY ||
-                    status == AttendanceStatus.MANDATORY_HOLIDAY ||
-                    status == AttendanceStatus.OPTIONAL_HOLIDAY) {
-
+                if (status != null && status != AttendanceStatus.PRESENT) {
                     csv.append(",").append(status.name());
                 } else {
                     csv.append(",");
@@ -110,7 +126,5 @@ public class ReportServiceImpl implements ReportService {
 
         return csv.toString().getBytes();
     }
-
-
-
 }
+

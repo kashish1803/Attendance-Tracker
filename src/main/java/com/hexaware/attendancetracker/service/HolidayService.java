@@ -1,7 +1,8 @@
+/*
 package com.hexaware.attendancetracker.service;
 
 import com.hexaware.attendancetracker.entity.Holiday;
-import com.hexaware.attendancetracker.entity.enums.HolidayType;
+// import com.hexaware.attendancetracker.entity.enums.HolidayType;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -18,14 +19,15 @@ public interface HolidayService {
 
     List<Holiday> listHolidaysByYear(Integer year);
     
-    List<Holiday> listHolidaysByYearAndType(Integer year, HolidayType type);
+    // List<Holiday> listHolidaysByYearAndType(Integer year, HolidayType type);
 
-    boolean isOptionalHoliday(LocalDate date);
+    // boolean isOptionalHoliday(LocalDate date);
 
-    boolean isMandatoryHoliday(LocalDate date);
+    // boolean isMandatoryHoliday(LocalDate date);
 
-    /**
-     * Returns Holiday if present on date, else empty.
-     */
+    // Returns Holiday if present on date, else empty.
+     
     Holiday getHolidayByDate(LocalDate date);
 }
+
+*/

@@ -1,5 +1,6 @@
 package com.hexaware.attendancetracker.service;
 
+import com.hexaware.attendancetracker.dto.UserProfileDTO;
 import com.hexaware.attendancetracker.entity.User;
 
 import java.util.List;
@@ -19,5 +20,6 @@ public interface UserService {
 
 	String deleteUserByEmployeeId(String employeeId);
 
+	UserProfileDTO getMyProfile(String employeeId);
     
 }

@@ -10,7 +10,10 @@ import java.time.LocalDate;
 @Table(
     name = "attendance",
     uniqueConstraints = {
-        @UniqueConstraint(name = "uk_attendance", columnNames = {"user_id", "start_date"})
+        @UniqueConstraint(
+            name = "uk_attendance",
+            columnNames = {"user_id", "attendance_date"}
+        )
     }
 )
 
@@ -37,16 +40,13 @@ public class Attendance {
     @Column(name = "status", nullable = false)
     private AttendanceStatus status = AttendanceStatus.PRESENT;
 
-    @Column(name = "start_date", nullable = false)
-    private LocalDate startDate;
+    @Column(name = "attendance_date", nullable = false)
+    private LocalDate attendanceDate;
 
-    @Column(name = "end_date", nullable = false)
-    private LocalDate endDate;
+    @Column(name = "reason")
+    private String reason;        // nullable
 
-    @Column(columnDefinition = "TEXT")
-    private String reason;
-
-    @Builder.Default
     @Column(name = "is_withdrawn")
-    private Boolean isWithdrawn = false;
+    private Boolean isWithdrawn;  // nullable
+    
 }

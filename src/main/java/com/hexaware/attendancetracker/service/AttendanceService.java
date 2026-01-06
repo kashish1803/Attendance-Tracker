@@ -7,25 +7,41 @@ import com.hexaware.attendancetracker.entity.Attendance;
 import com.hexaware.attendancetracker.entity.enums.AttendanceStatus;
 
 import java.time.LocalDate;
-// import java.time.LocalDate;
 import java.util.List;
 
 public interface AttendanceService {
 
-    Attendance applyLeave(Long userId, Attendance request);
+	Attendance applyAttendance(
+            Long userId,
+            LocalDate date,
+            AttendanceStatus status
+    );
 
+    List<Attendance> getUserLeaves(Long userId);
+
+    List<AttendanceDTO> getMyAttendanceTillDate(Long userId);
+
+    List<EmployeeLeaveHistoryDTO> getLeavesOfEmployeesUnderManager(
+            Long managerUserId
+    );
+    
+    Attendance editMyAttendance(
+            Long userId,
+            LocalDate date,
+            AttendanceStatus status
+    );
+
+    List<TeamLeaveByDateDTO> getMyTeamDailyLeaves(Long managerUserId);
+
+    /*
     Attendance withdrawLeaveByContext(
             String employeeId,
             LocalDate startDate,
             Long requesterId
     );
+    */
 
-    List<Attendance> getUserLeaves(Long userId);
-    
-    List<EmployeeLeaveHistoryDTO> getLeavesOfEmployeesUnderManager(Long managerUserId);
-    
-    List<AttendanceDTO> getMyAttendanceTillDate(Long userId);
-    
+    /*
     Attendance editEmployeeAttendance(
             Long managerUserId,
             String employeeId,
@@ -33,7 +49,6 @@ public interface AttendanceService {
             AttendanceStatus status,
             String reason
     );
-
-    List<TeamLeaveByDateDTO> getMyTeamDailyLeaves(Long managerUserId);
+    */
 
 }

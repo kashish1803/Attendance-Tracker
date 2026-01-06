@@ -23,9 +23,9 @@ AttendanceTracker/
 │   │   │── dto/
 │   │   │     ├── LoginRequest.java
 │   │   │     ├── LoginResponse.java
-│   │   │     ├── SignupRequest.java
-│   │   │     ├── SignupResponse.java
+│   │   │     ├── AdminCreateUserDTO.java
 │   │   │     ├── UserDTO.java
+│   │   │     ├── UserProfileDTO.java
 │   │   │     ├── HolidayDTO.java
 │   │   │     ├── AttendanceDTO.java
 │   │   │     ├── AttendanceEditRequestDTO.java
@@ -89,8 +89,6 @@ we have not maintained util package for DateUtil.java class file
 
 
 =============================================
-
-
 
 
 

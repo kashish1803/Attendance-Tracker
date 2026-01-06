@@ -1,3 +1,4 @@
+/*
 package com.hexaware.attendancetracker.dto;
 
 import com.hexaware.attendancetracker.entity.enums.HolidayType;
@@ -20,3 +21,5 @@ public class HolidayDTO {
     private HolidayType type;
     private Integer year;
 }
+
+*/

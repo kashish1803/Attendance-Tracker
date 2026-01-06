@@ -1,5 +1,6 @@
 package com.hexaware.attendancetracker.service.impl;
 
+import com.hexaware.attendancetracker.dto.UserProfileDTO;
 import com.hexaware.attendancetracker.entity.User;
 import com.hexaware.attendancetracker.entity.enums.Role;
 import com.hexaware.attendancetracker.exception.BadRequestException;
@@ -167,6 +168,34 @@ public class UserServiceImpl implements UserService {
         return users;
     }
 
+    
+    @Override
+    public UserProfileDTO getMyProfile(String employeeId) {
+
+        User user = userRepository.findByEmployeeId(employeeId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found")
+                );
+
+        String managerName = null;
+
+        if (user.getManagerEmployeeId() != null) {
+            User manager = userRepository
+                    .findByEmployeeId(user.getManagerEmployeeId())
+                    .orElse(null);
+
+            if (manager != null) {
+                managerName = manager.getFirstName() + " " + manager.getLastName();
+            }
+        }
+
+        return UserProfileDTO.builder()
+                .employeeId(user.getEmployeeId())
+                .fullName(user.getFirstName() + " " + user.getLastName())
+                .projectId(user.getProjectId())
+                .managerName(managerName)
+                .build();
+    }
 
     
 }
